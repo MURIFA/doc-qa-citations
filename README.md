@@ -6,14 +6,14 @@
 
 - **Page-Accurate Metadata Extraction (`src/parser.py`):** Parses multi-page PDFs via `PyMuPDF` while preserving exact filenames and 1-indexed page numbers, skipping empty pages without shifting page indices.
 - **Configurable Sliding-Window Chunking (`src/chunker.py`):** Splits each page into overlapping word-based windows (`small`: 300/50, `medium`: 500/75, `large`: 800/100) so context across paragraph boundaries remains intact alongside parent page metadata.
-- **Score-Threshold Retrieval Gate (`src/retriever.py`):** Filters out low-similarity vector matches (`FAISS` / `Chroma`) before generation to prevent unsupported claims.
+- **Pluggable Vector Store & Score Gate (`src/retriever.py`):** Runs exact L2-normalized cosine similarity search (`numpy`) behind a minimal `Embedder` protocol, includes a lazy-loaded `SentenceTransformerEmbedder` for local CPU embeddings, logs per-query latency (`ms`), persists indexes safely as `.npz` + `metadata.json` (`allow_pickle=False`), and suppresses matches below `min_score`.
 - **Strict Grounding & Refusal Guardrail (`src/generator.py`):** Enforces inline `[filename, p. X]` citations on every claim and refuses to speculate when retrieval confidence falls below threshold.
 - **Built-In Evaluation Harness (`eval/`):** Benchmarks chunking configurations against a 20-question golden test set tracking `Hit Rate@k`, answer faithfulness, and end-to-end query latency.
 
 ## Architecture
 
 ```text
-PDF Documents ─▶ Page Extractor ─▶ Overlap Chunker ─▶ Vector Store (FAISS / Chroma)
+PDF Documents ─▶ Page Extractor ─▶ Overlap Chunker ─▶ Vector Store (.npz + JSON)
                                                                │
 User Query ────────────────────────────────────────▶ Top-k Retriever (Score Gate)
                                                                │
@@ -41,6 +41,9 @@ source .venv/bin/activate
 ### 2. Install Dependencies
 ```bash
 pip install -r requirements.txt
+
+# Optional: enable local neural embeddings via sentence-transformers
+pip install sentence-transformers
 ```
 
 ### 3. Run the Test Suite
@@ -55,13 +58,13 @@ doc-qa-citations/
 ├── src/
 │   ├── parser.py        # Page-level PDF text & metadata extractor
 │   ├── chunker.py       # Sliding-window text splitter with preset configs
-│   ├── retriever.py     # Local vector indexing & similarity score thresholding
+│   ├── retriever.py     # Embedder protocol, cosine search, score gate & .npz persistence
 │   ├── generator.py     # Citation-enforced prompt builder & refusal handler
 │   └── app.py           # Interactive CLI / web interface
 ├── eval/
 │   ├── test_set.json    # Benchmark queries with ground-truth pages & answers
 │   └── evaluate.py      # Hit Rate@k and latency evaluation script
-├── tests/               # Unit tests for extraction, chunking, and retrieval rules
+├── tests/               # Offline unit tests for parser, chunker, and retriever
 ├── requirements.txt
 └── README.md
 ```
