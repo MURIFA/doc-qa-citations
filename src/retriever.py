@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import json
+from pathlib import Path
 import time
 from typing import Protocol
 
@@ -192,3 +194,66 @@ class VectorStore:
             min_score=min_score,
             latency_ms=elapsed_ms,
         )
+
+    def save(self, index_dir: str | Path) -> Path:
+        """Persist normalized embeddings and chunk metadata safely without pickle."""
+        if self._embeddings is None or not self._chunks:
+            raise ValueError("Cannot save an empty VectorStore.")
+
+        directory = Path(index_dir)
+        directory.mkdir(parents=True, exist_ok=True)
+
+        np.savez_compressed(
+            directory / "vectors.npz",
+            embeddings=self._embeddings,
+        )
+        payload = {
+            "dimension": self.dimension,
+            "count": len(self._chunks),
+            "chunks": [asdict(chunk) for chunk in self._chunks],
+        }
+        (directory / "metadata.json").write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        return directory
+
+    @classmethod
+    def load(cls, index_dir: str | Path, embedder: Embedder) -> VectorStore:
+        """Load a persisted VectorStore index and verify integrity."""
+        directory = Path(index_dir)
+        vectors_path = directory / "vectors.npz"
+        metadata_path = directory / "metadata.json"
+
+        if not vectors_path.is_file() or not metadata_path.is_file():
+            raise FileNotFoundError(
+                f"Index files not found in '{directory}'. "
+                "Expected vectors.npz and metadata.json."
+            )
+
+        with np.load(vectors_path, allow_pickle=False) as archive:
+            if "embeddings" not in archive:
+                raise ValueError("Invalid vectors.npz: missing 'embeddings' array.")
+            embeddings = archive["embeddings"]
+
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        raw_chunks = metadata.get("chunks")
+        if not isinstance(raw_chunks, list) or not raw_chunks:
+            raise ValueError(
+                "Invalid metadata.json: 'chunks' must be a non-empty list."
+            )
+
+        chunks = [TextChunk(**entry) for entry in raw_chunks]
+        normalized = _validate_and_normalize(embeddings, expected_rows=len(chunks))
+
+        expected_dim = metadata.get("dimension")
+        if expected_dim is not None and expected_dim != normalized.shape[1]:
+            raise ValueError(
+                f"Metadata dimension ({expected_dim}) does not match "
+                f"vector array dimension ({normalized.shape[1]})."
+            )
+
+        store = cls(embedder=embedder)
+        store._chunks = chunks
+        store._embeddings = normalized
+        return store
