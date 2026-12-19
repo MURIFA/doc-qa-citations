@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 import time
 from typing import Protocol
 
-from src.retriever import RetrievalOutcome, RetrievedChunk
+from src.retriever import RetrievalOutcome, RetrievedChunk, VectorStore
 
 REFUSAL_MESSAGE = "I don't know."
+
+CITATION_PATTERN = re.compile(r"\[([^\[\],]+),\s*p\.\s*(\d+)\]", re.IGNORECASE)
 
 SYSTEM_PROMPT = (
     "You are a precise document question-answering assistant. "
@@ -83,33 +86,65 @@ def build_user_prompt(query: str, results: list[RetrievedChunk]) -> str:
     )
 
 
-def _unique_citations(results: list[RetrievedChunk]) -> list[Citation]:
-    """Deduplicate retrieved chunks by (source_file, page_number), keeping highest score."""
+def extract_inline_citations(text: str) -> list[tuple[str, int]]:
+    """Extract unique (source_file, page_number) references in order of appearance."""
+    seen: set[tuple[str, int]] = set()
+    extracted: list[tuple[str, int]] = []
+    for match in CITATION_PATTERN.finditer(text):
+        key = (match.group(1).strip(), int(match.group(2)))
+        if key not in seen:
+            seen.add(key)
+            extracted.append(key)
+    return extracted
+
+
+def verify_citations(
+    answer: str,
+    retrieved_chunks: list[RetrievedChunk],
+) -> tuple[list[Citation], list[tuple[str, int]]]:
+    """Validate inline citations against retrieved chunks, returning (valid, unverified)."""
     best_by_source: dict[tuple[str, int], RetrievedChunk] = {}
-    for item in results:
+    for item in retrieved_chunks:
         key = (item.chunk.source_file, item.chunk.page_number)
         existing = best_by_source.get(key)
         if existing is None or item.score > existing.score:
             best_by_source[key] = item
-    return [
-        Citation(
-            source_file=item.chunk.source_file,
-            page_number=item.chunk.page_number,
-            chunk_id=item.chunk.chunk_id,
-            score=item.score,
-        )
-        for item in best_by_source.values()
-    ]
+
+    valid: list[Citation] = []
+    unverified: list[tuple[str, int]] = []
+    for source_file, page_number in extract_inline_citations(answer):
+        matched = best_by_source.get((source_file, page_number))
+        if matched is None:
+            unverified.append((source_file, page_number))
+        else:
+            valid.append(
+                Citation(
+                    source_file=matched.chunk.source_file,
+                    page_number=matched.chunk.page_number,
+                    chunk_id=matched.chunk.chunk_id,
+                    score=matched.score,
+                )
+            )
+    return valid, unverified
+
+
+def _is_refusal_response(text: str) -> bool:
+    """Detect whether the model explicitly declined to answer due to missing evidence."""
+    normalized = " ".join(text.strip().lower().split())
+    return normalized.startswith("i don't know") or normalized.startswith(
+        "i do not know"
+    )
 
 
 class CitationGenerator:
-    """Generates grounded answers from retrieval outcomes with refusal gating."""
+    """Generates grounded answers with pre- and post-generation citation verification."""
 
-    def __init__(self, llm_client: LLMClient) -> None:
+    def __init__(self, llm_client: LLMClient, strict_citations: bool = True) -> None:
         self._llm = llm_client
+        self.strict_citations = strict_citations
 
     def generate(self, outcome: RetrievalOutcome) -> GenerationResult:
-        """Short-circuit on weak retrieval or invoke the LLM with strict context prompts."""
+        """Produce a grounded GenerationResult from a VectorStore RetrievalOutcome."""
         if not outcome.has_sufficient_evidence:
             return GenerationResult(
                 query=outcome.query,
@@ -143,14 +178,68 @@ class CitationGenerator:
                 total_latency_ms=total_latency_ms,
             )
 
+        if _is_refusal_response(cleaned_answer):
+            return GenerationResult(
+                query=outcome.query,
+                answer=REFUSAL_MESSAGE,
+                citations=[],
+                refused=True,
+                refusal_reason="model_refusal",
+                retrieved_chunks=outcome.results,
+                retrieval_latency_ms=outcome.latency_ms,
+                generation_latency_ms=gen_latency_ms,
+                total_latency_ms=total_latency_ms,
+            )
+
+        valid_citations, unverified = verify_citations(cleaned_answer, outcome.results)
+
+        if self.strict_citations and unverified:
+            return GenerationResult(
+                query=outcome.query,
+                answer=REFUSAL_MESSAGE,
+                citations=[],
+                refused=True,
+                refusal_reason="invalid_citation",
+                retrieved_chunks=outcome.results,
+                retrieval_latency_ms=outcome.latency_ms,
+                generation_latency_ms=gen_latency_ms,
+                total_latency_ms=total_latency_ms,
+                unverified_citations=unverified,
+            )
+
+        if self.strict_citations and not valid_citations:
+            return GenerationResult(
+                query=outcome.query,
+                answer=REFUSAL_MESSAGE,
+                citations=[],
+                refused=True,
+                refusal_reason="missing_citation",
+                retrieved_chunks=outcome.results,
+                retrieval_latency_ms=outcome.latency_ms,
+                generation_latency_ms=gen_latency_ms,
+                total_latency_ms=total_latency_ms,
+            )
+
         return GenerationResult(
             query=outcome.query,
             answer=cleaned_answer,
-            citations=_unique_citations(outcome.results),
+            citations=valid_citations,
             refused=False,
             refusal_reason=None,
             retrieved_chunks=outcome.results,
             retrieval_latency_ms=outcome.latency_ms,
             generation_latency_ms=gen_latency_ms,
             total_latency_ms=total_latency_ms,
+            unverified_citations=unverified,
         )
+
+    def ask(
+        self,
+        store: VectorStore,
+        query: str,
+        top_k: int = 5,
+        min_score: float = 0.25,
+    ) -> GenerationResult:
+        """Run end-to-end retrieval and grounded generation against a VectorStore."""
+        outcome = store.search(query=query, top_k=top_k, min_score=min_score)
+        return self.generate(outcome)
