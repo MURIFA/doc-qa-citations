@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import argparse
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
+from typing import Any
 
 from src.chunker import CHUNKING_PRESETS, chunk_documents, get_chunk_config
-from src.parser import PageDocument
-from src.retriever import Embedder, VectorStore
+from src.parser import PageDocument, extract_pdf_pages
+from src.retriever import Embedder, SentenceTransformerEmbedder, VectorStore
 
 
 @dataclass(frozen=True)
@@ -137,6 +139,39 @@ def load_eval_cases(path: str | Path) -> list[EvalCase]:
         )
 
     return cases
+
+
+def load_pages_from_paths(
+    pdf_files: Sequence[str | Path] = (),
+    pdf_dir: str | Path | None = None,
+) -> list[PageDocument]:
+    """Collect and parse pages from explicit PDF paths and/or a directory."""
+    resolved_files: list[Path] = []
+    seen: set[Path] = set()
+
+    for raw_path in pdf_files:
+        path = Path(raw_path).resolve()
+        if path not in seen:
+            seen.add(path)
+            resolved_files.append(path)
+
+    if pdf_dir is not None:
+        directory = Path(pdf_dir)
+        if not directory.is_dir():
+            raise FileNotFoundError(f"PDF directory not found: {directory}")
+        for pdf_path in sorted(directory.glob("*.pdf")):
+            resolved = pdf_path.resolve()
+            if resolved not in seen:
+                seen.add(resolved)
+                resolved_files.append(resolved)
+
+    if not resolved_files:
+        raise ValueError("No PDF files provided. Pass --pdf or --pdf-dir containing PDFs.")
+
+    pages: list[PageDocument] = []
+    for path in resolved_files:
+        pages.extend(extract_pdf_pages(path))
+    return pages
 
 
 def evaluate_retriever(
@@ -317,3 +352,117 @@ def format_markdown_table(reports: Sequence[PresetReport]) -> str:
             f"{_fmt_pct(report.refusal_accuracy)} | {report.avg_latency_ms:.3f} |"
         )
     return "\n".join(lines)
+
+
+def serialize_reports(
+    reports: Sequence[PresetReport],
+    *,
+    min_score: float,
+    top_k: int,
+) -> dict[str, Any]:
+    """Convert evaluation reports into a JSON-serializable payload."""
+    return {
+        "min_score": min_score,
+        "top_k": top_k,
+        "presets": [asdict(report) for report in reports],
+    }
+
+
+def _build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Benchmark DocCite chunking presets on a labeled JSON test suite."
+    )
+    parser.add_argument(
+        "--pdf",
+        action="append",
+        default=[],
+        help="Path to a PDF file to index (may be passed multiple times).",
+    )
+    parser.add_argument(
+        "--pdf-dir",
+        default=None,
+        help="Directory containing PDF files to index.",
+    )
+    parser.add_argument(
+        "--test-set",
+        default="eval/test_set.json",
+        help="Path to the labeled JSON evaluation set (default: eval/test_set.json).",
+    )
+    parser.add_argument(
+        "--presets",
+        nargs="+",
+        default=list(CHUNKING_PRESETS.keys()),
+        help="Chunking presets to benchmark (default: small medium large).",
+    )
+    parser.add_argument(
+        "--model",
+        default="sentence-transformers/all-MiniLM-L6-v2",
+        help="Local sentence-transformers model name.",
+    )
+    parser.add_argument(
+        "--top-k",
+        type=int,
+        default=5,
+        help="Number of chunks to retrieve per query (minimum: 5).",
+    )
+    parser.add_argument(
+        "--min-score",
+        type=float,
+        default=0.25,
+        help="Minimum cosine similarity score required to accept a match.",
+    )
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Optional file path to write the Markdown benchmark table.",
+    )
+    parser.add_argument(
+        "--json-output",
+        default=None,
+        help="Optional file path to write detailed JSON results.",
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = _build_arg_parser()
+    args = parser.parse_args(argv)
+
+    pages = load_pages_from_paths(pdf_files=args.pdf, pdf_dir=args.pdf_dir)
+    cases = load_eval_cases(args.test_set)
+    embedder = SentenceTransformerEmbedder(model_name=args.model)
+
+    reports = compare_chunk_presets(
+        pages=pages,
+        cases=cases,
+        embedder=embedder,
+        presets=args.presets,
+        top_k=args.top_k,
+        min_score=args.min_score,
+    )
+    table = format_markdown_table(reports)
+    print(table)
+
+    if args.output:
+        output_path = Path(args.output)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(table + "\n", encoding="utf-8")
+
+    if args.json_output:
+        json_path = Path(args.json_output)
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = serialize_reports(
+            reports,
+            min_score=args.min_score,
+            top_k=args.top_k,
+        )
+        json_path.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

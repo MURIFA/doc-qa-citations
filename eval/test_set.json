@@ -1,0 +1,162 @@
+[
+  {
+    "id": "q01",
+    "question": "What is the standard refund eligibility window after purchase?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [1],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q02",
+    "question": "Which verification document is required before submitting a refund claim?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [1],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q03",
+    "question": "How long does standard onboarding take for newly registered accounts?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [2],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q04",
+    "question": "What is the maximum file size supported for document uploads?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [2],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q05",
+    "question": "Which encryption standard protects data stored at rest?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [3],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q06",
+    "question": "How frequently are automated security backups executed?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [3],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q07",
+    "question": "What is the retention period for operational audit logs?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [4],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q08",
+    "question": "Who is authorized to approve elevated production access requests?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [4],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q09",
+    "question": "What uptime SLA applies to the production API service?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [5],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q10",
+    "question": "What is the default rate limit per API key per minute?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [5],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q11",
+    "question": "Within how many hours must critical incidents receive an initial response?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [6],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q12",
+    "question": "Which channel is used for post-incident root-cause review summaries?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [6],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q13",
+    "question": "What is the minimum notice period required to cancel an annual subscription?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [7],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q14",
+    "question": "How are prorated billing credits calculated during mid-cycle upgrades?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [7],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q15",
+    "question": "What procedure is followed when deprecating a public API endpoint?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [8],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q16",
+    "question": "Which data export formats are available upon account closure?",
+    "expected_source": "sample_handbook.pdf",
+    "expected_pages": [8],
+    "expected_answer": "Replace with the ground-truth answer from your PDF corpus.",
+    "answerable": true
+  },
+  {
+    "id": "q17",
+    "question": "What is the recipe for preparing authentic Neapolitan pizza dough?",
+    "expected_source": null,
+    "expected_pages": [],
+    "expected_answer": "I don't know.",
+    "answerable": false
+  },
+  {
+    "id": "q18",
+    "question": "Which team won the men's football championship in 1998?",
+    "expected_source": null,
+    "expected_pages": [],
+    "expected_answer": "I don't know.",
+    "answerable": false
+  },
+  {
+    "id": "q19",
+    "question": "What is the surface temperature of Mars at equatorial noon?",
+    "expected_source": null,
+    "expected_pages": [],
+    "expected_answer": "I don't know.",
+    "answerable": false
+  },
+  {
+    "id": "q20",
+    "question": "Who authored the confidential internal merger proposal for next decade?",
+    "expected_source": null,
+    "expected_pages": [],
+    "expected_answer": "I don't know.",
+    "answerable": false
+  }
+]
