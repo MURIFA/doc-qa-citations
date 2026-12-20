@@ -8,7 +8,7 @@
 - **Configurable Sliding-Window Chunking (`src/chunker.py`):** Splits each page into overlapping word-based windows (`small`: 300/50, `medium`: 500/75, `large`: 800/100) so context across paragraph boundaries remains intact alongside parent page metadata.
 - **Pluggable Vector Store & Score Gate (`src/retriever.py`):** Runs exact L2-normalized cosine similarity search (`numpy`) behind a minimal `Embedder` protocol, includes a lazy-loaded `SentenceTransformerEmbedder` for local CPU embeddings, logs per-query latency (`ms`), persists indexes safely as `.npz` + `metadata.json` (`allow_pickle=False`), and suppresses matches below `min_score`.
 - **Strict Grounding & Citation Validation (`src/generator.py`):** Uses a pluggable `LLMClient` protocol to enforce inline `[filename, p. X]` citations, short-circuits LLM calls when retrieval confidence falls below `min_score`, detects model self-refusals, validates every inline citation against retrieved chunks, and tracks retrieval/generation latency breakdowns.
-- **Built-In Evaluation Harness (`eval/`):** Planned 20-question benchmark runner to compare chunking presets on `Hit Rate@k`, answer faithfulness, and end-to-end query latency.
+- **Built-In Evaluation Harness (`eval/evaluate.py`):** Benchmarks chunking presets against a validated JSON test set (`eval/test_set.json`), reporting `Hit Rate@3`, `Hit Rate@5`, `MRR`, `Refusal Accuracy`, and average query latency in Markdown and JSON formats.
 
 ## Architecture
 
@@ -74,7 +74,19 @@ print(result.answer)
 print([c.label for c in result.citations])
 ```
 
-### 4. Run the Test Suite
+### 4. Run Retrieval Benchmarks
+Edit `eval/test_set.json` to match your target PDFs (the shipped file provides a 20-question template: 16 answerable and 4 out-of-scope refusal checks), then run:
+
+```bash
+python -m eval.evaluate \
+  --pdf-dir ./docs \
+  --test-set eval/test_set.json \
+  --min-score 0.25 \
+  --output eval/results.md \
+  --json-output eval/results.json
+```
+
+### 5. Run the Test Suite
 ```bash
 python -m unittest discover -s tests -v
 ```
@@ -90,19 +102,19 @@ doc-qa-citations/
 │   ├── generator.py     # LLMClient protocol, prompt builder, citation gate & refusal logic
 │   └── app.py           # Interactive CLI / web interface (planned)
 ├── eval/
-│   ├── test_set.json    # Benchmark queries with ground-truth pages & answers (planned)
-│   └── evaluate.py      # Hit Rate@k and latency evaluation script (planned)
-├── tests/               # Offline unit tests for parser, chunker, retriever, and generator
+│   ├── test_set.json    # 20-question labeled benchmark schema template
+│   └── evaluate.py      # Hit Rate@k, MRR, refusal accuracy & CLI runner
+├── tests/               # Offline unit tests for parser, chunker, retriever, generator & eval
 ├── requirements.txt
 └── README.md
 ```
 
 ## Benchmarks
 
-Empirical retrieval and latency metrics across chunking presets (to be populated after running the 20-question evaluation suite):
+Empirical retrieval and latency metrics across chunking presets (populate by running `python -m eval.evaluate` against your PDF corpus and `sentence-transformers` model):
 
-| Preset | Window Size (Words) | Overlap | Hit Rate@3 | Hit Rate@5 | Avg Latency (ms) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `small` | 300 | 50 | — | — | — |
-| `medium` | 500 | 75 | — | — | — |
-| `large` | 800 | 100 | — | — | — |
+| Preset | Window (Words) | Overlap | Chunks | Hit Rate@3 | Hit Rate@5 | MRR | Refusal Acc | Avg Latency (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `small` | 300 | 50 | — | — | — | — | — | — |
+| `medium` | 500 | 75 | — | — | — | — | — | — |
+| `large` | 800 | 100 | — | — | — | — | — | — |
