@@ -1,5 +1,9 @@
 # DocCite — Grounded PDF Q&A with Page-Level Citations
 
+[![CI](https://github.com/MURIFA/doc-qa-citations/actions/workflows/ci.yml/badge.svg)](https://github.com/MURIFA/doc-qa-citations/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 **DocCite** is a lightweight, citation-first Retrieval-Augmented Generation (RAG) engine and CLI for querying PDF documents. Every response is strictly grounded in retrieved document passages, accompanied by exact source filenames and page citations, and governed by pre- and post-generation refusal checks that return `"I don't know."` when supporting evidence or valid citations are missing.
 
 ## Key Features
@@ -112,18 +116,23 @@ python -m unittest discover -s tests -v
 
 ```text
 doc-qa-citations/
+├── .github/
+│   └── workflows/
+│       └── ci.yml            # GitHub Actions: offline tests & CLI smoke check
 ├── src/
-│   ├── parser.py        # Page-level PDF text & metadata extractor
-│   ├── chunker.py       # Sliding-window text splitter with preset configs
-│   ├── retriever.py     # Embedder protocol, cosine search, score gate & .npz persistence
-│   ├── generator.py     # LLMClient protocol, prompt builder, citation gate & refusal logic
-│   └── app.py           # CLI (index, info, ask, chat) + lexical/extractive offline adapters
+│   ├── parser.py             # Page-level PDF text & metadata extractor
+│   ├── chunker.py            # Sliding-window text splitter with preset configs
+│   ├── retriever.py          # Embedder protocol, cosine search, score gate & .npz persistence
+│   ├── generator.py          # LLMClient protocol, prompt builder, citation gate & refusal logic
+│   └── app.py                # CLI (index, info, ask, chat) + lexical/extractive offline adapters
 ├── eval/
-│   ├── test_set.json    # 20-question labeled benchmark schema template
-│   └── evaluate.py      # Hit Rate@k, MRR, refusal accuracy & CLI runner
+│   ├── test_set.json         # 20-question labeled benchmark schema template
+│   └── evaluate.py           # Hit Rate@k, MRR, refusal accuracy & CLI runner
 ├── examples/
 │   └── create_sample_pdf.py  # Generates a 4-page handbook PDF for quickstart demos
-├── tests/               # Offline unit tests for parser, chunker, retriever, generator, eval & CLI
+├── tests/                    # Offline unit tests for parser, chunker, retriever, generator, eval & CLI
+├── CHANGELOG.md
+├── LICENSE
 ├── requirements.txt
 └── README.md
 ```
@@ -137,3 +146,8 @@ Empirical retrieval and latency metrics across chunking presets (populate by run
 | `small` | 300 | 50 | — | — | — | — | — | — |
 | `medium` | 500 | 75 | — | — | — | — | — | — |
 | `large` | 800 | 100 | — | — | — | — | — | — |
+
+## Release & License
+
+- **Changelog:** See [CHANGELOG.md](CHANGELOG.md) for release history starting at `v1.0.0`.
+- **License:** Distributed under the [MIT License](LICENSE).
