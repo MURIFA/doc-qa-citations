@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit Tests & CLI Smoke (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run offline unit test suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Run end-to-end CLI smoke check
+        run: |
+          python -m examples.create_sample_pdf --output /tmp/sample_handbook.pdf
+          python -m src.app index --pdf /tmp/sample_handbook.pdf --index-dir /tmp/doccite_index --embedder lexical --preset medium
+          python -m src.app info --index-dir /tmp/doccite_index
+          python - <<'EOF'
+          import json, subprocess, sys
+
+          hit = json.loads(subprocess.check_output([
+              sys.executable, "-m", "src.app", "ask",
+              "What is the refund window?",
+              "--index-dir", "/tmp/doccite_index",
+              "--json",
+          ], text=True))
+          assert not hit["refused"], f"Expected grounded answer, got: {hit}"
+          assert hit["citations"], f"Expected citations, got: {hit}"
+
+          miss = json.loads(subprocess.check_output([
+              sys.executable, "-m", "src.app", "ask",
+              "What is the recipe for Neapolitan pizza?",
+              "--index-dir", "/tmp/doccite_index",
+              "--json",
+          ], text=True))
+          assert miss["refused"], f"Expected refusal, got: {miss}"
+
+          print("CLI smoke check passed.")
+          EOF
